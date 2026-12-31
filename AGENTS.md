@@ -1,14 +1,12 @@
 # 仓库协作规范
 
-## 文档优先
-
-修改代码前阅读 `AGENTS.md`、[项目地图](PROJECT_MAP.md) 和 [README](README.md)，核对实际调用链。文档与代码不一致时，在本次范围内同步更新。
+流程、授权、验证和 Git 遵循全局协作规范。修改前依次阅读本文件、[项目地图](PROJECT_MAP.md) 和 [README](README.md)，同步更新本次改动涉及的文档。
 
 ## 修改原则
 
 - 这是个人 Camoufox 远程 SDK，公共 API 集中在根包 `camoufox`，保持 API 简洁、协议明确和向后兼容。
 - 仅支持 `linux/amd64` 和 `linux/arm64`，不维护其他平台的兼容分支；检查与编译需指定目标 Linux 平台。
-- 修改前检查 Git 暂存区、工作区和未跟踪文件，保留无关修改；相邻 SDK 和浏览器镜像属于独立仓库。
+- 相邻 SDK 和浏览器镜像属于独立仓库。
 - 复用 `core/errx` 和 `core/codec/json`，不引入无明确收益的依赖、helper 或兼容层。
 - 集合依赖保持 `golang-set/v2`，排除引入 MongoDB 驱动的 `v2.9.0`，不跨主版本替换源码；更新时重新检查依赖图。
 - 默认值、Client、New 和 Options 集中在 `client.go`，会话和快照按职责分文件；页面操作使用原生 Playwright API。
@@ -29,14 +27,12 @@
 - 状态锁内不执行远程调用；注意创建、重连、关闭和上下文事件之间的资源归属。
 - 驱动的独立进程查询与释放统一通过 `clientDriver` 的私有方法同步，不在进程锁内执行远程清理或等待子进程退出。
 
-## 验证与 Git
+## 验证边界
 
-- 修改后执行 `make fmt`、`make lint`、`make build`、`git diff --check`，直接读取目标文件并核对暂存区、工作区及未跟踪文件。
-- `make lint` 包含 integration 标签下的测试源码静态检查；测试源码可用 `go test -c -tags=integration` 仅编译，不执行。
+- 确认可离线执行后，按目标 Linux 平台用 `golangci-lint run --timeout 5m --build-tags integration` 和 `go build -mod=readonly ./...` 检查。测试源码仅编译可用 `go test -c -tags=integration -o /dev/null ./tests`。`make fmt` 覆盖根目录和 `tests/`，局部修改仅格式化改动文件。
+- `make lint` 和 `make test` 都先执行 `go mod tidy`。仅在获准整理依赖时使用，运行测试还须明确授权。
 - `make test` 只运行普通单元测试，不需要浏览器。浏览器集成测试同时要求 `integration` 构建标签和 `CAMOUFOX_INTEGRATION_TESTS=1`，通过 `make test-compose` 编排执行。
 - 普通单元测试与根包源码放在一起，浏览器集成测试、Dockerfile 和 Compose 放在 `tests/`；集成测试只通过 SDK 及原生 Playwright 的公开 API 操作。
 - Compose 测试只使用隔离容器和路由拦截的测试页面，不访问真实网站、不挂载已有快照、不发布宿主机端口；临时桌面密码只在容器内生成。
 - 未经明确授权，不运行任何测试、目标程序、示例、驱动、浏览器、容器或真实网站操作。
 - 不将 lint 或编译成功表述为真实连接、登录恢复或故障恢复已通过。
-- 保留用户已有暂存和工作区改动；不自行暂存、提交、推送、部署或发布。
-- 本地提交须由用户明确要求，使用简洁英文 Conventional Commit 标题；复杂正文每行不超过 80 个字符。
